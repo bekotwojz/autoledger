@@ -1,12 +1,9 @@
-# Firebase
-.firebase/
-firebase-debug.log*
-firestore-debug.log*
-public/firebase-config.js
-
 # OS / editor
 .DS_Store
 Thumbs.db
 desktop.ini
 .vscode/
 node_modules/
+
+# Taslaklar
+docs/linkedin-post.md

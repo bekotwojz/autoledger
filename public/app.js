@@ -1,18 +1,11 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, setDoc, updateDoc, deleteDoc, getDoc, onSnapshot, serverTimestamp,
-} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js';
+  db, collection, doc, setDoc, updateDoc, deleteDoc, getDoc, onSnapshot, serverTimestamp, ids,
+} from './db.js';
 import { APP } from './config.js';
+import { loadDemo, clearDemo } from './demo.js';
 import { MODELS, BRANDS } from './brands.js';
 import { specFor } from './specs.js';
 import { buildPdf, sharePdf } from './pdf.js';
-
-const fbApp = initializeApp(firebaseConfig);
-const db = initializeFirestore(fbApp, {
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-});
 
 /* ================= config ================= */
 const PIN = String(APP.pin);
@@ -250,6 +243,11 @@ document.addEventListener('visibilitychange', () => {
 /* ================= data ================= */
 function startData() {
   if (S.unsubs.length) return;
+  // İlk açılışta örnek verileri yükle (deneyenler boş ekran görmesin)
+  if (APP.demoOnFirstRun && !localStorage.getItem('al_seeded') && !ids('vehicles').length && !ids('expenses').length) {
+    localStorage.setItem('al_seeded', '1');
+    loadDemo({ db, doc, setDoc });
+  }
   const rerender = () => { if (['home', 'list', 'detail', 'expenses', 'reports', 'doc', 'cdoc'].includes(S.view)) render(); };
   S.unsubs.push(onSnapshot(vcol(), (snap) => {
     S.vehicles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -362,6 +360,7 @@ function vLock() {
       <div class="auth-logo">${brandHtml}</div>
       <div class="lock-ico">${I.lock}</div>
       <div class="lock-t">Parolayı gir</div>
+      ${APP.pinHint ? `<div class="lock-hint">Örnek PIN: <b>${esc(APP.pin)}</b></div>` : ''}
       <div class="lock-dots"><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="pad">
@@ -901,6 +900,14 @@ function vSettings() {
   ${topBar('Seçenekler')}
   ${block('exp', 'Gider kısayolları', 'Gider eklerken başlık için hızlı seçim butonları.')}
   ${block('op', 'Araç işlem kısayolları', 'Araca işlem eklerken başlık için hızlı seçim butonları.')}
+  <div class="sec">
+    <div class="sec-h"><h3>Örnek veriler</h3></div>
+    <p class="set-hint">Uygulamayı denemek için 6 örnek araç ve 8 örnek gider. Silmek kendi kayıtlarına dokunmaz.</p>
+    <div class="grid2">
+      <button class="btn" data-a="demoLoad">Örnekleri yükle</button>
+      <button class="btn ghost danger-t" data-a="demoClear">Örnekleri sil</button>
+    </div>
+  </div>
   <div style="height:32px"></div>`;
 }
 const savePresets = (kind, list) => save(() => setDoc(doc(db, 'settings', 'presets'), { ...S.presets, [kind]: list }));
@@ -1045,6 +1052,10 @@ document.addEventListener('click', async (ev) => {
       if (await save(() => deleteDoc(edoc(e.id)), 'Gider silindi')) back();
       break;
     }
+    case 'demoLoad': await loadDemo({ db, doc, setDoc }); toast('Örnek veriler yüklendi'); break;
+    case 'demoClear':
+      if (!confirm('Örnek araçlar ve giderler silinsin mi? Kendi kayıtların silinmez.')) return;
+      await clearDemo({ db, doc, deleteDoc, ids }); toast('Örnek veriler silindi'); break;
     case 'delPreset': {
       const k = el.dataset.k; const i = +el.dataset.i;
       const list = S.presets[k].filter((_, j) => j !== i);
@@ -1075,7 +1086,7 @@ document.addEventListener('click', async (ev) => {
   }
 });
 
-// Firestore writes resolve immediately offline (local cache) — don't block UI on server ack.
+// Yerel veritabanına yazma: arayüzü bekletmeden kaydet, hata olursa bildir.
 async function save(fn, okMsg) {
   try {
     const p = fn();

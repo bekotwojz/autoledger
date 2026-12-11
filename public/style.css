@@ -541,3 +541,7 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 .paper.pdf .d-ph { width: 150px; }
 .paper.pdf .d-scroll { overflow: visible; }
 .paper.pdf .d-sold th:nth-child(7), .paper.pdf .d-sold td:nth-child(7) { display: table-cell; }
+
+/* kilit ekranı: örnek PIN ipucu */
+.lock-hint { margin-top: 10px; font-size: 14px; color: var(--mut); }
+.lock-hint b { color: var(--acc); font-family: var(--disp); letter-spacing: .2em; }
